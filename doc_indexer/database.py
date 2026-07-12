@@ -166,9 +166,14 @@ def similarity_from_distance(distance: float) -> float:
 # --- connection / schema ------------------------------------------------------
 
 def connect(url: str) -> psycopg.Connection:
-    """Open a PostgreSQL connection (autocommit off). Never echoes the URL."""
+    """Open a PostgreSQL connection. Never echoes the URL.
+
+    Uses autocommit so that read queries don't hold an implicit transaction open;
+    multi-statement atomic operations use explicit ``with conn.transaction()``
+    blocks (which still issue BEGIN/COMMIT under autocommit).
+    """
     try:
-        return psycopg.connect(url)
+        return psycopg.connect(url, autocommit=True)
     except psycopg.OperationalError as exc:
         raise DatabaseError(
             "Could not connect to PostgreSQL. Verify POSTGRES_URL, that the server "
@@ -253,6 +258,13 @@ def check_schema_compatible(conn: psycopg.Connection) -> None:
             f"Column 'embedding' must be vector({EMBEDDING_DIM}); found {found}. "
             "Migrate or drop and re-index."
         )
+
+
+def table_exists(conn: psycopg.Connection) -> bool:
+    row = conn.execute(
+        "SELECT 1 FROM information_schema.tables WHERE table_name = %s", (TABLE_NAME,)
+    ).fetchone()
+    return row is not None
 
 
 def vector_index_exists(conn: psycopg.Connection) -> bool:
