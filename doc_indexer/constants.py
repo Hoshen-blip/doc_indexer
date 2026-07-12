@@ -17,10 +17,12 @@ FIXED_CHUNK_SIZE = 1000
 FIXED_CHUNK_OVERLAP = 200  # must be < FIXED_CHUNK_SIZE
 SENTENCE_TARGET_CHARS = 1000
 PARAGRAPH_MAX_CHARS = 2000
-# Conservative upper bound on characters per chunk to stay well under the
-# model's input token limit. Chunks larger than this are subdivided (never
-# truncated) using the fixed-size rule.
-EMBED_MAX_CHARS = 8000
+# Conservative upper bound on characters per chunk. gemini-embedding-001 accepts
+# up to 2048 input tokens; 6000 characters keeps typical prose safely under that
+# limit. Chunks larger than this are subdivided (never truncated) using a
+# deterministic fixed-size rule. This is the documented "content exceeds model
+# input constraint" subdivision rule.
+EMBED_MAX_CHARS = 6000
 
 # --- Embedding request behavior ----------------------------------------------
 EMBED_BATCH_SIZE = 32
