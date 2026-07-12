@@ -235,6 +235,33 @@ def test_existing_index_summary(conn, deterministic_embedder):
 
 # ---- search ------------------------------------------------------------------
 
+def test_search_excludes_other_model_rows(conn, deterministic_embedder):
+    # One current-model row and one row from a different model.
+    rows = _rows_for(deterministic_embedder, HASH_A, "fixed", ["photosynthesis energy"])
+    database.replace_file_index(
+        conn, filename="good.pdf", file_hash=HASH_A, file_type="pdf",
+        file_size_bytes=100, rows=rows, reindex=False,
+    )
+    other_vec = deterministic_embedder.embed_documents(["photosynthesis energy"])[0]
+    from pgvector import Vector
+
+    with conn.transaction():
+        conn.execute(
+            f"""INSERT INTO {TABLE_NAME}
+            (filename, chunk_text, embedding, split_strategy, file_hash, chunk_index,
+             file_type, char_count, file_size_bytes, embedding_model)
+            VALUES ('legacy.pdf','photosynthesis energy', %s, 'fixed', %s, 0, 'pdf', 20, 10, %s)""",
+            (Vector(other_vec), HASH_B, "old-embedding-model"),
+        )
+    qvec = deterministic_embedder.embed_query("photosynthesis energy")
+    results = database.search(conn, qvec, top_k=10, threshold=None)
+    filenames = {r.filename for r in results}
+    assert "good.pdf" in filenames
+    assert "legacy.pdf" not in filenames  # different model excluded
+    # And the incompatibility is detectable for reporting.
+    assert "legacy.pdf" in database.incompatible_model_filenames(conn)
+
+
 def test_cosine_search_orders_by_similarity(conn, deterministic_embedder):
     texts = [
         "photosynthesis converts sunlight into energy for plants",

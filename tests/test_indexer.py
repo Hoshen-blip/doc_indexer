@@ -33,6 +33,22 @@ def test_oversized_file_short_circuits_before_db_and_gemini(sample_pdf, monkeypa
     embedder_spy.assert_not_called()
 
 
+def test_oversized_file_does_not_extract(sample_pdf, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setenv("POSTGRES_URL", "postgresql://u:p@localhost/db")
+    extract_spy = MagicMock()
+    monkeypatch.setattr("doc_indexer.indexer.extract_document", extract_spy)
+
+    with pytest.raises(FileSizeError):
+        indexer.run(
+            Path(sample_pdf),
+            max_file_size_mb=0.00001,
+            embedder_factory=MagicMock(),
+            connect_fn=MagicMock(),
+        )
+    extract_spy.assert_not_called()
+
+
 @requires_database
 def test_fresh_index_then_skip_then_reindex(sample_pdf):
     file_hash = validation.sha256_of_file(Path(sample_pdf))

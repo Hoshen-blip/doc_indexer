@@ -143,3 +143,15 @@ requires_database = pytest.mark.skipif(
     not DATABASE_AVAILABLE,
     reason="POSTGRES_URL not set or database not reachable",
 )
+
+
+def _gemini_key_present() -> bool:
+    key = os.environ.get("GEMINI_API_KEY", "")
+    return bool(key) and key != "your_gemini_api_key_here"
+
+
+GEMINI_KEY_PRESENT = _gemini_key_present()
+
+requires_gemini = pytest.mark.skipif(
+    not GEMINI_KEY_PRESENT, reason="GEMINI_API_KEY not set (real key required)"
+)
