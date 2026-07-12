@@ -1,0 +1,21 @@
+# Runtime dependencies for the RAG document indexer (Python 3.11).
+# Bounded constraints for reasonable reproducibility.
+
+# PDF text extraction (pure-Python, per-page provenance).
+pypdf>=4.0,<6.0
+
+# DOCX (Office Open XML) reading.
+python-docx>=1.1,<2.0
+
+# Official Google Gen AI SDK (google.genai). Not the deprecated
+# google-generativeai package.
+google-genai>=1.0,<2.0
+
+# PostgreSQL driver (psycopg 3) with bundled binaries.
+psycopg[binary]>=3.1,<4.0
+
+# pgvector type registration/adaptation for psycopg 3.
+pgvector>=0.3,<1.0
+
+# Load configuration from a local .env file.
+python-dotenv>=1.0,<2.0

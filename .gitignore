@@ -1,0 +1,30 @@
+# Secrets / local config
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+env/
+*.egg-info/
+build/
+dist/
+
+# Testing / coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# IDE / editor
+.idea/
+.vscode/
+*.swp
+
+# NOTE: test.pdf and test.docx at the repo root are intentionally NOT ignored.
+# They are deterministic fixtures for the documented live-verification commands
+# and can be regenerated with: python tests/fixtures/generate.py
