@@ -126,7 +126,7 @@ credentials/services are present; mocked tests never described as live.
 | Fixed chunk | size 1000 chars, overlap 200 (step 800) | Overlap<size; forward progress |
 | Sentence chunk | regex sentence segmentation, greedy-group to ~1000 chars (min 1 sentence) | Retrieval-sized groups, order preserved |
 | Paragraph chunk | split on blank lines; subdivide >2000 chars via fixed-size rule | No empty chunks; deterministic subdivision |
-| Embedding input cap | `EMBED_MAX_CHARS = 8000`; subdivide larger deterministically | Stay under model token limit; never truncate |
+| Embedding input cap | `EMBED_MAX_CHARS = 6000`; subdivide larger deterministically | Conservative bound under the 2048-token model limit; never truncate |
 | Batching | Gemini embed in batches of 32, order preserved, per-index error attribution | Efficiency without hiding failures |
 | Retry | ≤3 tries, exponential backoff (1s,2s,4s) on transient (rate/network/timeout/5xx) only | Bounded resilience |
 | Logging | stdlib `logging` to stderr, INFO default; secrets never logged | Observability, safety |

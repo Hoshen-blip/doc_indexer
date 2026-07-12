@@ -5,6 +5,7 @@ No OCR is performed. A PDF with no extractable text layer raises
 """
 from __future__ import annotations
 
+import struct
 from pathlib import Path
 
 import pypdf
@@ -24,8 +25,12 @@ def extract(path: Path) -> ExtractedText:
         raw_pages = [(i + 1, page.extract_text() or "") for i, page in enumerate(reader.pages)]
     except PyPdfError as exc:
         raise ExtractionError(f"Could not read PDF '{path.name}': {exc}") from exc
-    except (OSError, ValueError) as exc:
-        raise ExtractionError(f"Could not read PDF '{path.name}': {exc}") from exc
+    except (OSError, ValueError, KeyError, IndexError, struct.error) as exc:
+        # Malformed PDFs can surface as low-level parsing errors; report clearly
+        # (cause preserved) rather than leaking a raw traceback.
+        raise ExtractionError(
+            f"Could not parse PDF '{path.name}': {type(exc).__name__}: {exc}"
+        ) from exc
 
     cleaned = [(num, normalize_whitespace(text)) for num, text in raw_pages]
     non_empty = [(num, text) for num, text in cleaned if text]

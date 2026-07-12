@@ -295,4 +295,6 @@ python search.py "how do plants make energy" --top-k 5
   the same file with a different model requires `--reindex`.
 - Paragraph boundaries depend on the extractor's output (PDFs without blank-line
   structure are treated as large paragraphs and subdivided deterministically).
+- DOCX extraction reads body **paragraphs** in document order. Text inside
+  tables, headers/footers, and text boxes is not indexed.
 - HNSW index build parameters use pgvector defaults.

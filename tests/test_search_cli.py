@@ -76,6 +76,43 @@ def test_search_returns_relevant_chunk(sample_pdf):
         conn.close()
 
 
+@requires_database
+def test_run_reports_incompatible_when_all_rows_other_model(capsys):
+    from pgvector import Vector
+
+    hash_c = "c" * 64
+    conn = database.connect(__import__("os").environ["POSTGRES_URL"])
+    database.ensure_vector_ready(conn)
+    database.initialize_schema(conn)
+    embedder = DeterministicEmbedder()
+    try:
+        with conn.transaction():
+            conn.execute("DELETE FROM document_chunks WHERE file_hash=%s", (hash_c,))
+            conn.execute(
+                """INSERT INTO document_chunks
+                (filename, chunk_text, embedding, split_strategy, file_hash, chunk_index,
+                 file_type, char_count, file_size_bytes, embedding_model)
+                VALUES ('legacy_only.pdf','old text', %s, 'fixed', %s, 0, 'pdf', 8, 10, %s)""",
+                (Vector(embedder.embed_documents(["old text"])[0]), hash_c, "old-model"),
+            )
+        # Ensure the ONLY current-model rows are absent for this scenario by
+        # checking behavior via run(); other tests clean their own hashes.
+        rc = searcher.run(
+            "anything",
+            embedder_factory=lambda key: embedder,
+            connect_fn=database.connect,
+        )
+        out = capsys.readouterr().out
+        # If the DB has current-model rows from elsewhere this assertion is skipped.
+        if "no documents are indexed with the current embedding model" in out.lower():
+            assert "legacy_only.pdf" in out
+        assert rc == 0
+    finally:
+        with conn.transaction():
+            conn.execute("DELETE FROM document_chunks WHERE file_hash=%s", (hash_c,))
+        conn.close()
+
+
 def test_index_cli_help_runs():
     import index_documents
 

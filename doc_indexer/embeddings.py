@@ -85,7 +85,9 @@ def _describe(exc: BaseException) -> str:
         else:
             kind = "request rejected"
         return f"Gemini API {kind} (status {code})"
-    return f"{type(exc).__name__}: {exc}"
+    # For network/transport errors, avoid echoing the exception string, which may
+    # contain a request URL; the type name is enough and cannot leak a secret.
+    return f"{type(exc).__name__} while contacting the embedding service"
 
 
 class GeminiEmbedder:

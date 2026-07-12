@@ -94,7 +94,7 @@ LIMIT %(k)s
 REQUIRED_COLUMNS = {
     "id", "filename", "chunk_text", "embedding", "split_strategy", "created_at",
     "file_hash", "chunk_index", "file_type", "char_count", "source_page",
-    "file_size_bytes", "embedding_model",
+    "file_size_bytes", "embedding_model", "source_page_end",
 }
 
 
@@ -237,12 +237,8 @@ def check_schema_compatible(conn: psycopg.Connection) -> None:
     if missing:
         raise SchemaIncompatibleError(
             f"Existing table '{TABLE_NAME}' is missing required column(s): "
-            f"{', '.join(sorted(missing))}. Migrate or drop the table and re-index."
-        )
-    if "embedding_model" not in columns:
-        raise SchemaIncompatibleError(
-            f"Existing table '{TABLE_NAME}' lacks the 'embedding_model' column. "
-            "Migrate or drop and re-index; data is not modified automatically."
+            f"{', '.join(sorted(missing))}. Migrate or drop the table and re-index. "
+            "Data is not modified automatically."
         )
     embedding_type = conn.execute(
         """
