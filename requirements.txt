@@ -11,6 +11,10 @@ python-docx>=1.1,<2.0
 # google-generativeai package.
 google-genai>=1.0,<2.0
 
+# HTTP client. A transitive dependency of google-genai, but imported directly
+# in embeddings.py to classify transient network errors, so it is declared here.
+httpx>=0.28,<1.0
+
 # PostgreSQL driver (psycopg 3) with bundled binaries.
 psycopg[binary]>=3.1,<4.0
 

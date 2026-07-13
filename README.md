@@ -22,6 +22,7 @@ rewrite, or translate an answer.
 - [Indexing](#indexing)
 - [Searching](#searching)
 - [How it works](#how-it-works)
+- [Project structure](#project-structure)
 - [Error behavior](#error-behavior)
 - [Testing](#testing)
 - [Live end-to-end verification](#live-end-to-end-verification)
@@ -194,6 +195,33 @@ replaces the stored rows for the file's hash **atomically** in a single
 transaction. If any step fails, the whole operation rolls back and no partial
 index is left behind.
 
+### Example output
+
+A successful first index (all three strategies) prints the total stored and a
+per-strategy breakdown to stdout:
+
+```
+$ python index_documents.py test.pdf
+Indexed 'test.pdf': 29 chunk(s) stored.
+  fixed      11 chunk(s)
+  sentence   10 chunk(s)
+  paragraph  8 chunk(s)
+```
+
+Running the same command again detects the existing complete index, skips the
+Gemini call, and exits successfully:
+
+```
+$ python index_documents.py test.pdf
+'test.pdf' is already indexed with a complete, compatible index.
+Existing rows by split strategy:
+  fixed      11 chunk(s)
+  sentence   10 chunk(s)
+  paragraph  8 chunk(s)
+```
+
+(Chunk counts are document-dependent; the numbers above are illustrative.)
+
 ## Searching
 
 ```powershell
@@ -225,6 +253,38 @@ For each result (most relevant first) the tool prints:
 If there are no indexed documents, or no rows meet a supplied threshold, a clear
 message is printed.
 
+### Example output
+
+A successful search prints the ranked raw chunks (most similar first). The query
+is echoed exactly as given, and each hit shows its similarity, provenance, and
+stored text:
+
+```
+$ python search.py "how do plants make energy" --top-k 2
+Top 2 result(s) for query: 'how do plants make energy'
+
+#1  similarity=0.8123 (distance=0.1877)
+    file=test.pdf  type=pdf  strategy=paragraph  chunk_index=3  source_page=1
+    text: Photosynthesis converts light energy into chemical energy stored in glucose.
+
+#2  similarity=0.7440 (distance=0.2560)
+    file=test.pdf  type=pdf  strategy=sentence  chunk_index=7  source_page=2
+    text: The light-dependent reactions capture energy that powers the Calvin cycle.
+```
+
+When nothing is indexed yet, or no rows meet a supplied `--threshold`:
+
+```
+$ python search.py "unrelated query"
+The database contains no indexed documents. Index a file first.
+
+$ python search.py "photosynthesis" --threshold 0.99
+No results met the similarity threshold for query: 'photosynthesis'
+```
+
+(Similarity scores and chunk text are document-dependent; the values above are
+illustrative.)
+
 ## How it works
 1. **Validate** the path, type, and size (size via filesystem metadata, before
    any read/parse).
@@ -238,6 +298,42 @@ message is printed.
 5. **Store** all rows in one transaction with `embedding_model` recorded.
 6. **Search** embeds the query (`RETRIEVAL_QUERY` task type, same normalization),
    runs a pgvector cosine search, and returns raw chunks.
+
+## Project structure
+
+Thin CLI wrappers (`index_documents.py`, `search.py`) parse arguments and
+delegate to the `doc_indexer/` package, which holds all logic in single-purpose
+modules. The two external boundaries — Gemini and the database — are injectable
+so unit tests can run without either.
+
+```
+doc_indexer/
+├── index_documents.py         # CLI entry point: argparse -> indexer.run
+├── search.py                  # CLI entry point: argparse -> searcher.run
+├── requirements.txt           # Runtime dependencies (pinned ranges)
+├── requirements-dev.txt       # Runtime + pytest + reportlab (fixtures)
+├── .env.example               # Template for the git-ignored .env
+├── pytest.ini                 # Test config and integration/live markers
+├── doc_indexer/               # Application package
+│   ├── config.py              # .env loading + secret/size resolution
+│   ├── constants.py           # Single source of truth: model, dims, params, DB names
+│   ├── validation.py          # Path/type/size checks + SHA-256 hashing
+│   ├── extraction/
+│   │   ├── __init__.py        # Dispatch by file type
+│   │   ├── pdf.py             # PDF text + per-page provenance (pypdf)
+│   │   └── docx.py            # DOCX text + ZIP-container safety (python-docx)
+│   ├── cleaning.py            # Conservative whitespace normalization
+│   ├── chunking.py            # fixed / sentence / paragraph strategies
+│   ├── embeddings.py          # Gemini embedder: batching, retry, validation
+│   ├── database.py            # pgvector schema, idempotency, atomic store, search
+│   ├── indexer.py             # Indexing orchestration (ordering contract)
+│   ├── searcher.py            # Search orchestration (retrieval only)
+│   ├── models.py              # Immutable dataclasses passed between stages
+│   ├── errors.py              # Error hierarchy with stable exit codes
+│   └── logging_config.py      # stderr logging setup (never logs secrets)
+├── tests/                     # Deterministic unit tests + DB/live integration tests
+└── docs/                      # SPECIFICATION.md, IMPLEMENTATION_PLAN.md, security_audit.md
+```
 
 ## Error behavior
 
